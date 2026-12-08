@@ -1124,6 +1124,29 @@ model SyncOutbox {
   @@map("sync_outbox")
 }
 
+/// Raw form submissions delivered by the Tilda webhook (streetlifting.ru forms).
+/// Store-and-ack boundary: projection into athlete/official profiles is a
+/// separate reviewed step; this table never creates identities by itself.
+model TildaWebhookSubmission {
+  id          String    @id @default(uuid()) @db.Uuid
+  formId      String?
+  formName    String?
+  tranId      String?
+  email       String?
+  name        String?
+  phone       String?
+  payload     Json
+  bodyHash    String    @db.Char(64)
+  status      String    @default("received")
+  processedAt DateTime? @db.Timestamptz(6)
+  receivedAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([bodyHash])
+  @@index([email])
+  @@index([formId, receivedAt])
+  @@map("tilda_webhook_submission")
+}
+
 model Attachment {
   id                String         @id @default(uuid()) @db.Uuid
   kind              AttachmentKind

@@ -32,6 +32,7 @@ import { competitionsPlugin } from './plugins/competitions.js';
 import { competitionOpsPlugin } from './plugins/competition-ops.js';
 import { publicRegistrationPlugin } from './plugins/public-registration.js';
 import { isfIntegrationPlugin } from './plugins/isf-integration.js';
+import { tildaIntegrationPlugin } from './plugins/tilda-integration.js';
 import { liveUpdatesPlugin } from './plugins/live-updates.js';
 import rateLimit from '@fastify/rate-limit';
 
@@ -120,6 +121,7 @@ const features = [
   liveUpdatesPlugin,
   publicRegistrationPlugin,
   isfIntegrationPlugin,
+  tildaIntegrationPlugin,
   // Feature plugins are appended here as milestones land. Each loads
   // independently; see ADR-0003 for the isolation contract.
 ];
