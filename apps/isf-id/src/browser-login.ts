@@ -1,5 +1,11 @@
 import { loginFonts } from './login-brand.js';
 import { browserLoginClient } from './browser-login-client.js';
+import {
+  loginCopy,
+  loginLanguageLinks,
+  loginLocaleFromRequest,
+  type LoginLocale,
+} from './login-copy.js';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -35,7 +41,10 @@ export function registerBrowserLogin(
       .header('x-content-type-options', 'nosniff')
       .header('content-security-policy', browserLoginCsp(nonce))
       .type('text/html; charset=utf-8');
-    return reply.send(renderBrowserLoginPage(party, nonce));
+    const locale = loginLocaleFromRequest(req.query, req.headers['accept-language']);
+    return reply.send(
+      renderBrowserLoginPage(party, nonce, undefined, locale, loginLanguageLinks(req.url)),
+    );
   });
 }
 
@@ -61,20 +70,27 @@ function browserJson(value: unknown): string {
  * ISF ID browser sign-in, using the StreetLift (Strenos) visual code: warm neutral canvas,
  * Onest typography, a white card with a large radius, and lime reserved for the primary action.
  * The markup keeps the same element ids as `browserLoginClient`, which owns the flow behaviour.
+ * Copy is available in Russian and English; the language switcher keeps the relying-party query.
  */
 export function renderBrowserLoginPage(
   party: IsfIdRelyingParty,
   nonce: string,
   authorizationUrl?: string,
+  locale: LoginLocale = 'en',
+  langLinks: { ru: string; en: string } = { ru: '?lang=ru', en: '?lang=en' },
 ): string {
+  const copy = loginCopy(locale);
+  const ruHref = langLinks.ru.replaceAll('&', '&amp;');
+  const enHref = langLinks.en.replaceAll('&', '&amp;');
   const config = browserJson({
     audience: party.audience,
     returnTo: party.returnTo,
     authorizationUrl,
+    copy: copy.client,
   });
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ISF ID — International Streetlifting Federation</title><meta name="description" content="Sign in to ISF Passport, the account for International Streetlifting Federation services."><style>
+<html lang="${copy.htmlLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${copy.title}</title><meta name="description" content="${copy.description}"><style>
 ${loginFonts}
 :root{color-scheme:light;--bg:#eeedea;--bg-2:#e5e3df;--surface:#fff;--surface-2:#f7f6f3;--line:rgba(14,14,15,.08);--line-strong:rgba(14,14,15,.14);--ink:#0e0e0f;--ink-2:#4d4b47;--muted:#6e6b66;--lime:#ccff00;--lime-2:#d9ff40;--radius:28px;--radius-sm:14px;--shadow:0 1px 2px rgba(14,14,15,.04),0 16px 48px -16px rgba(14,14,15,.16);--font:'Onest',-apple-system,'Segoe UI',Roboto,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:radial-gradient(900px 520px at 92% -10%,#ffffffb8,transparent 62%),radial-gradient(760px 460px at -12% 108%,#dbd8d280,transparent 60%),var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;color-scheme:light;-webkit-font-smoothing:antialiased}a{color:inherit}
@@ -84,6 +100,11 @@ ${loginFonts}
 .brand-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--lime);font-weight:800;font-size:13px;letter-spacing:-.05em;flex:none}
 .brand-copy strong{display:block;font-size:18px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
 .brand-copy small{display:block;color:var(--muted);font-size:12px;line-height:1.3;margin-top:1px}
+.head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.lang{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line-strong);border-radius:999px;padding:3px;background:var(--surface)}
+.lang a{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:30px;padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--ink-2);text-decoration:none}
+.lang a:hover{background:var(--surface-2);color:var(--ink)}
+.lang a[aria-current="true"]{background:var(--ink);color:var(--lime)}
 .head-link{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink-2);font-size:13px;text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
 .head-link:hover{background:var(--surface-2);color:var(--ink)}
 .layout{width:100%;max-width:1240px;margin:0 auto;padding:clamp(8px,2vw,32px) 32px clamp(32px,5vw,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,460px);grid-template-areas:"intro auth";gap:clamp(32px,5vw,96px);align-items:center;flex:1}
@@ -121,14 +142,15 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 footer{width:100%;max-width:1240px;margin:0 auto;padding:20px 32px 34px;display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 footer a{color:var(--ink-2);text-decoration:none}
 footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:800px){.layout{grid-template-columns:1fr;grid-template-areas:"auth" "intro";gap:28px;max-width:560px;padding:8px 20px 40px;align-items:start}.site-head{padding:20px}.intro h1{font-size:clamp(34px,9vw,44px)}.services{display:none}footer{padding:18px 20px 28px;flex-wrap:wrap}}
+@media(max-width:800px){.layout{grid-template-columns:1fr;grid-template-areas:"auth" "intro";gap:28px;max-width:560px;padding:8px 20px 40px;align-items:start}.site-head{padding:20px;flex-wrap:wrap;row-gap:12px}.intro h1{font-size:clamp(34px,9vw,44px)}.services{display:none}footer{padding:18px 20px 28px;flex-wrap:wrap}}
+@media(max-width:520px){.head-link{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto}}
-</style></head><body><div class="page"><header class="site-head"><a class="brand" href="https://streetlifting.pro/"><span class="brand-mark" aria-hidden="true">ISF</span><span class="brand-copy"><strong>ISF ID</strong><small>International Streetlifting Federation</small></span></a><a class="head-link" href="https://streetlifting.pro/">streetlifting.pro <span aria-hidden="true">↗</span></a></header>
+</style></head><body><div class="page"><header class="site-head"><a class="brand" href="https://streetlifting.pro/"><span class="brand-mark" aria-hidden="true">ISF</span><span class="brand-copy"><strong>${copy.brandName}</strong><small>${copy.brandSub}</small></span></a><div class="head-actions"><nav class="lang" aria-label="${copy.switchLabel}"><a href="${ruHref}" hreflang="ru" lang="ru"${locale === 'ru' ? ' aria-current="true"' : ''}>RU</a><a href="${enHref}" hreflang="en" lang="en"${locale === 'en' ? ' aria-current="true"' : ''}>EN</a></nav><a class="head-link" href="https://streetlifting.pro/">${copy.headLink} <span aria-hidden="true">↗</span></a></div></header>
 <main class="layout">
-<section class="card" aria-labelledby="login-title"><span class="kicker"><i aria-hidden="true"></i>ISF ID / Passport</span><h2 id="login-title">Sign in to your Passport</h2><p class="lede">Enter your email. We will send you a six-digit sign-in code. No password needed.</p>
-<form id="start-form"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required><button id="start-button">Send code</button><button id="enter-code-button" class="secondary" type="button">I already have a code</button></form>
-<form id="verify-form" class="hidden"><p id="sent-to" class="sent-to"></p><label for="code">Six-digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button id="verify-button">Continue</button><button id="restart-button" class="secondary" type="button">Use another email</button></form><p id="message" class="error" role="alert"></p><p class="help">New to ISF? Your account is created when you verify your email. No separate registration is needed.</p><p class="hint">Need help? <a href="mailto:info@streetlifting.pro">Contact ISF</a></p></section>
-<section class="intro" aria-labelledby="federation-title"><div class="eyebrow">International Streetlifting Federation</div><h1 id="federation-title">Your federation.<br>Your ISF Passport.</h1><p>ISF is the international governing body for streetlifting: competition rules, referee standards, records and national federations.</p><p>ISF ID is your account for federation services, whether you are an athlete, referee, competition secretary or organizer.</p><ul class="services"><li><strong>Learn and certify</strong>Courses, examinations and your certificates.</li><li><strong>Manage your federation profile</strong>Your Passport, applications and documents.</li></ul><a class="about" href="https://streetlifting.pro/about/">About the federation <span aria-hidden="true">→</span></a></section>
-</main><footer><span>International Streetlifting Federation</span><a href="https://streetlifting.pro/">Visit the official website <span aria-hidden="true">→</span></a></footer></div>
+<section class="card" aria-labelledby="login-title"><span class="kicker"><i aria-hidden="true"></i>${copy.kicker}</span><h2 id="login-title">${copy.heading}</h2><p class="lede">${copy.lede}</p>
+<form id="start-form"><label for="email">${copy.emailLabel}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required><button id="start-button">${copy.sendCode}</button><button id="enter-code-button" class="secondary" type="button">${copy.enterCode}</button></form>
+<form id="verify-form" class="hidden"><p id="sent-to" class="sent-to"></p><label for="code">${copy.codeLabel}</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button id="verify-button">${copy.continue}</button><button id="restart-button" class="secondary" type="button">${copy.restart}</button></form><p id="message" class="error" role="alert"></p><p class="help">${copy.help}</p><p class="hint">${copy.helpPrefix} <a href="mailto:info@streetlifting.pro">${copy.contact}</a></p></section>
+<section class="intro" aria-labelledby="federation-title"><div class="eyebrow">${copy.introEyebrow}</div><h1 id="federation-title">${copy.introTitle1}<br>${copy.introTitle2}</h1><p>${copy.introBody1}</p><p>${copy.introBody2}</p><ul class="services">${copy.services.map((service) => `<li><strong>${service.title}</strong>${service.text}</li>`).join('')}</ul><a class="about" href="https://streetlifting.pro/about/">${copy.about} <span aria-hidden="true">→</span></a></section>
+</main><footer><span>${copy.footerOrg}</span><a href="https://streetlifting.pro/">${copy.footerLink} <span aria-hidden="true">→</span></a></footer></div>
 <script nonce="${nonce}">(${browserLoginClient.toString()})(${config});</script></body></html>`;
 }

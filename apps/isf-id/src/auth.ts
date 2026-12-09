@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { prisma } from './db.js';
 import type { IsfIdIssuer } from './issuer.js';
 import { browserLoginCsp, renderBrowserLoginPage } from './browser-login.js';
+import { loginLanguageLinks, loginLocaleFromRequest } from './login-copy.js';
 import { findRelyingParty, type IsfIdRelyingParty } from './relying-parties.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -258,6 +259,7 @@ function sendBrowserLoginPage(
   reply: FastifyReply,
   party: IsfIdRelyingParty,
   authorizationUrl: string,
+  request: FastifyRequest,
 ) {
   const nonce = randomBytes(16).toString('base64');
   reply
@@ -266,7 +268,10 @@ function sendBrowserLoginPage(
     .header('x-content-type-options', 'nosniff')
     .header('content-security-policy', browserLoginCsp(nonce))
     .type('text/html; charset=utf-8');
-  return reply.send(renderBrowserLoginPage(party, nonce, authorizationUrl));
+  const locale = loginLocaleFromRequest(request.query, request.headers['accept-language']);
+  return reply.send(
+    renderBrowserLoginPage(party, nonce, authorizationUrl, locale, loginLanguageLinks(request.url)),
+  );
 }
 
 export function registerIsfIdAuthentication(
@@ -417,7 +422,7 @@ export function registerIsfIdAuthentication(
 
     const account = await currentAccount(req);
     if (!account) {
-      return sendBrowserLoginPage(reply, party, oauthAuthorizePath(request));
+      return sendBrowserLoginPage(reply, party, oauthAuthorizePath(request), req);
     }
 
     const code = await createAuthorizationCode(account.id, request);

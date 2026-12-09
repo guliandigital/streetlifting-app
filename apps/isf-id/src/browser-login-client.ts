@@ -1,11 +1,17 @@
+import type { LoginClientCopy } from './login-copy.js';
+
 interface BrowserLoginConfig {
   audience: string;
   returnTo: string;
   authorizationUrl?: string;
+  copy: LoginClientCopy;
 }
 
 /** Serialized into the login page: keep every runtime dependency inside this function. */
 export function browserLoginClient(config: BrowserLoginConfig): void {
+  const copy = config.copy;
+  const fill = (template: string, values: Record<string, string | number>) =>
+    template.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key] ?? ''));
   const startForm = document.getElementById('start-form') as HTMLFormElement;
   const verifyForm = document.getElementById('verify-form') as HTMLFormElement;
   const email = document.getElementById('email') as HTMLInputElement;
@@ -25,8 +31,8 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
   const renderButtons = () => {
     startButton.disabled = busy === 'start' || retryUntil.start > Date.now();
     verifyButton.disabled = busy === 'verify' || retryUntil.verify > Date.now();
-    startButton.textContent = busy === 'start' ? 'Sending code…' : 'Send code';
-    verifyButton.textContent = busy === 'verify' ? 'Checking code…' : 'Continue';
+    startButton.textContent = busy === 'start' ? copy.sendingCode : copy.sendCode;
+    verifyButton.textContent = busy === 'verify' ? copy.checkingCode : copy.continue;
     startButton.setAttribute('aria-busy', String(busy === 'start'));
     verifyButton.setAttribute('aria-busy', String(busy === 'verify'));
   };
@@ -55,9 +61,9 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
   const showCode = (delivered: boolean) => {
     startForm.classList.add('hidden');
     verifyForm.classList.remove('hidden');
-    sentTo.textContent = delivered
-      ? 'We sent a code to ' + email.value.trim() + '.'
-      : 'Enter the latest code sent to ' + email.value.trim() + '.';
+    sentTo.textContent = fill(delivered ? copy.sentTo : copy.enterLatestCode, {
+      email: email.value.trim(),
+    });
     code.focus();
   };
   const throttle = (response: Response, operation: Operation) => {
@@ -82,7 +88,7 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        reject(new Error('The request took too long. Please try again.'));
+        reject(new Error(copy.requestTimeout));
         operation.controller.abort();
       }, 20_000);
     });
@@ -98,7 +104,7 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
               signal: operation.controller.signal,
             });
           } catch {
-            throw new Error('Unable to connect. Check your connection and try again.');
+            throw new Error(copy.connection);
           }
           if (signedOutIsExpected && response.status === 401) return null;
           throttle(response, operation);
@@ -106,31 +112,29 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
           try {
             body = await response.json();
           } catch {
-            if (response.ok) throw new Error('Unexpected sign-in response. Please try again.');
+            if (response.ok) throw new Error(copy.unexpected);
           }
           if (!response.ok) {
             if (response.status === 429) {
               const wait =
                 Math.ceil(Math.max(retryUntil.start, retryUntil.verify) - Date.now()) / 1000;
               throw new Error(
-                'Too many attempts. ' +
+                copy.tooMany +
                   (wait > 0
-                    ? 'Try again in ' + Math.ceil(wait) + ' seconds.'
-                    : 'Please wait before trying again.'),
+                    ? fill(copy.retryIn, { seconds: Math.ceil(wait) })
+                    : copy.waitBeforeRetry),
               );
             }
             if (response.status === 503) {
-              throw new Error('Sign-in is temporarily unavailable. Please try again shortly.');
+              throw new Error(copy.unavailable);
             }
             if (response.status === 401) {
-              throw new Error(
-                'The code is invalid or expired. Check the latest email or request a new code.',
-              );
+              throw new Error(copy.invalidCode);
             }
-            throw new Error('Unable to continue right now. Please try again.');
+            throw new Error(copy.unableToContinue);
           }
           if (!body || typeof body !== 'object' || Array.isArray(body)) {
-            throw new Error('Unexpected sign-in response. Please try again.');
+            throw new Error(copy.unexpected);
           }
           return body as Record<string, unknown>;
         })(),
@@ -159,7 +163,7 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
       operation,
     );
     if (!body || typeof body.token !== 'string' || !body.token) {
-      throw new Error('Unexpected sign-in response. Please try again.');
+      throw new Error(copy.unexpected);
     }
     if (!current(operation)) return;
     const destination = new URL(config.returnTo);
@@ -172,12 +176,11 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
     try {
       const body = await request('/auth/me', { method: 'GET' }, operation, true);
       if (body === null) return;
-      if (!hasAccount(body)) throw new Error('Unexpected session response.');
+      if (!hasAccount(body)) throw new Error(copy.unexpected);
       await complete(operation);
     } catch {
       if (current(operation)) {
-        message.textContent =
-          'We could not check your existing session. You can still sign in with your email.';
+        message.textContent = copy.sessionCheck;
       }
     } finally {
       finish(operation);
@@ -199,16 +202,12 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
         },
         operation,
       );
-      if (body?.status !== 'sent')
-        throw new Error('Unexpected sign-in response. Please try again.');
+      if (body?.status !== 'sent') throw new Error(copy.unexpected);
       if (current(operation)) showCode(true);
     } catch (error) {
       if (current(operation)) {
         message.textContent =
-          (error instanceof Error
-            ? error.message
-            : 'Unable to send a code. Check your connection and try again.') +
-          ' If a code arrived, choose “I already have a code”.';
+          (error instanceof Error ? error.message : copy.unableToSend) + copy.afterSendHint;
       }
     } finally {
       finish(operation);
@@ -228,14 +227,11 @@ export function browserLoginClient(config: BrowserLoginConfig): void {
         },
         operation,
       );
-      if (!hasAccount(body)) throw new Error('Unexpected sign-in response. Please try again.');
+      if (!hasAccount(body)) throw new Error(copy.unexpected);
       await complete(operation);
     } catch (error) {
       if (current(operation)) {
-        message.textContent =
-          error instanceof Error
-            ? error.message
-            : 'Unable to continue. Check your connection and try again.';
+        message.textContent = error instanceof Error ? error.message : copy.unableToContinueGeneric;
       }
     } finally {
       finish(operation);
