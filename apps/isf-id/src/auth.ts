@@ -41,6 +41,8 @@ const AuthorizeQuery = z
       .optional(),
     code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),
     code_challenge_method: z.literal('S256'),
+    /** Interface language of the browser sign-in page; never forwarded to the relying party. */
+    lang: z.string().trim().max(8).optional(),
   })
   .strict();
 const TokenBody = z
