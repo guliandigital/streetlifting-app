@@ -16,6 +16,7 @@ import {
   type VerifiedIsfIdAssertion,
 } from '../lib/auth/isf-id.js';
 import { readCabinetOverview } from './cabinet.js';
+import { projectTildaIntakeIntoUser } from '../lib/tilda-projection.js';
 
 const IsfSessionBody = z
   .object({
@@ -205,7 +206,7 @@ function internalPassportAction(action: FederationPassportAction): {
 }
 
 async function resolveIsfIdentity(assertion: VerifiedIsfIdAssertion, req: FastifyRequest) {
-  return prisma.$transaction(async (tx) => {
+  const localUser = await prisma.$transaction(async (tx) => {
     const linked = await tx.user.findUnique({ where: { isfSubjectId: assertion.subjectId } });
     const emailOwner = linked
       ? null
@@ -215,7 +216,7 @@ async function resolveIsfIdentity(assertion: VerifiedIsfIdAssertion, req: Fastif
 
     if (!linked && emailOwner) throw new IsfIdentityLinkRequiredError();
 
-    const localUser =
+    const created =
       linked ??
       (await tx.user.create({
         data: {
@@ -226,9 +227,18 @@ async function resolveIsfIdentity(assertion: VerifiedIsfIdAssertion, req: Fastif
         },
       }));
 
-    await consumeAssertion(assertion, req, localUser.id, tx);
-    return localUser;
+    await consumeAssertion(assertion, req, created.id, tx);
+    return created;
   });
+
+  // Outside the sign-in transaction: a projection failure must not block login.
+  try {
+    await projectTildaIntakeIntoUser(prisma, localUser);
+  } catch (err) {
+    req.log.warn({ err, userId: localUser.id }, 'tilda intake projection failed');
+  }
+
+  return localUser;
 }
 
 export const isfIdAuthPlugin: FeaturePlugin = {
