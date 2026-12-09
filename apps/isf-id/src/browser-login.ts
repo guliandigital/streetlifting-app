@@ -15,6 +15,7 @@ const BrowserLoginQuery = z
   .object({
     audience: z.string().trim().min(1).max(255),
     return_to: z.string().trim().url().max(2048),
+    lang: z.string().trim().max(8).optional(),
   })
   .strict();
 

@@ -63,6 +63,22 @@ describe('ISF ID internal launch endpoint', () => {
       expect(accepted.body).toMatch(/credentials:\s*['"]same-origin['"]/);
       expect(accepted.body).not.toContain('sessionStorage');
 
+      const localized = await app.inject({
+        method: 'GET',
+        url: '/login?audience=streetlifting-api&return_to=https%3A%2F%2Fstreetlifting.example%2Fisf-id&lang=ru',
+      });
+      expect(localized.statusCode).toBe(200);
+      expect(localized.body).toContain('<html lang="ru">');
+      expect(localized.body).toContain('Вход в Passport');
+      expect(localized.body).toContain('lang=en');
+
+      const unknownLocale = await app.inject({
+        method: 'GET',
+        url: '/login?audience=streetlifting-api&return_to=https%3A%2F%2Fstreetlifting.example%2Fisf-id&lang=de',
+      });
+      expect(unknownLocale.statusCode).toBe(200);
+      expect(unknownLocale.body).toContain('Sign in to your Passport');
+
       const federationSite = await app.inject({
         method: 'GET',
         url: '/login?audience=streetlifting-pro&return_to=https%3A%2F%2Fstreetlifting.pro%2Fpassport%2Fcallback%2F',
@@ -94,6 +110,14 @@ describe('ISF ID internal launch endpoint', () => {
       expect(accepted.headers['cache-control']).toBe('no-store');
       expect(accepted.body).toContain('authorizationUrl');
       expect(accepted.body).toContain('/oauth/authorize?');
+
+      const localized = await app.inject({
+        method: 'GET',
+        url: `/oauth/authorize?${query}&lang=ru`,
+      });
+      expect(localized.statusCode).toBe(200);
+      expect(localized.body).toContain('<html lang="ru">');
+      expect(localized.body).toContain('Вход в Passport');
 
       const rejected = await app.inject({
         method: 'GET',
