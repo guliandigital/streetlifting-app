@@ -55,8 +55,10 @@ describe('ISF ID internal launch endpoint', () => {
       expect(accepted.headers['cache-control']).toBe('no-store');
       expect(accepted.body).toContain('ISF ID');
       expect(accepted.body).toContain('International Streetlifting Federation');
-      expect(accepted.body).toContain('data:image/png;base64,');
+      expect(accepted.body).toContain('data:font/woff2;base64,');
+      expect(accepted.body).toContain("font-family: 'Onest'");
       expect(accepted.headers['content-security-policy']).toContain('img-src data:');
+      expect(accepted.headers['content-security-policy']).toContain('font-src data:');
       expect(accepted.headers['content-security-policy']).toContain("connect-src 'self'");
       expect(accepted.body).toMatch(/credentials:\s*['"]same-origin['"]/);
       expect(accepted.body).not.toContain('sessionStorage');
