@@ -64,15 +64,47 @@ describe('people import plan', () => {
     expect(person!.id).toBe(personIdFor('archive:ath-1'));
   });
 
-  it('never joins people by equal names and reports them instead', () => {
+  it('never joins people by equal names; app-only namesakes are held for review', () => {
     const plan = planPeopleImport({
       ...empty,
-      appAthletes: [card('a1'), card('a2', { organizationId: 'org-2' })],
+      appAthletes: [card('a1'), card('a2', { organizationId: 'org-2', name: 'Иван Иванов' })],
     });
-    expect(plan.people).toHaveLength(2);
+    expect(plan.people).toHaveLength(0);
     expect(plan.sameNameGroups).toEqual([
-      { name: 'иванов иван', primaryKeys: ['app-athlete:a1', 'app-athlete:a2'] },
+      { name: 'иван иванов', primaryKeys: ['app-athlete:a1', 'app-athlete:a2'] },
     ]);
+    expect(plan.heldForReview.map((row) => row.primaryKey)).toEqual([
+      'app-athlete:a1',
+      'app-athlete:a2',
+    ]);
+  });
+
+  it('keeps the archive person and holds back an unlinked app card with the swapped name', () => {
+    const plan = planPeopleImport({
+      ...empty,
+      archive: [
+        {
+          id: 'ath-e2891cc358',
+          nameRu: 'Шамба Элла',
+          nameEn: 'Shamba Ella',
+          sex: 'F',
+          country: 'ABH',
+        },
+      ],
+      appAthletes: [
+        card('a1', { name: 'Элла Шамба', sex: 'F' }),
+        card('qa', { name: 'QA Production Athlete' }),
+      ],
+    });
+    expect(plan.people.map((person) => person.primaryKey)).toEqual(['archive:ath-e2891cc358']);
+    expect(plan.heldForReview).toEqual([
+      {
+        primaryKey: 'app-athlete:a1',
+        displayName: 'Элла Шамба',
+        sameNameAs: ['archive:ath-e2891cc358'],
+      },
+    ]);
+    expect(plan.excludedTestCards).toEqual(['qa']);
   });
 
   it('joins cards through a federation profile and drops disagreeing birth dates', () => {

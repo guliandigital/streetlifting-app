@@ -76,6 +76,9 @@ export type Plan = {
   people: PlannedPerson[];
   conflicts: PlanConflict[];
   sameNameGroups: { name: string; primaryKeys: string[] }[];
+  /** App-only cards whose name equals another person's name: likely the same human, held for manual review. */
+  heldForReview: { primaryKey: string; displayName: string; sameNameAs: string[] }[];
+  excludedTestCards: string[];
   counts: {
     archive: number;
     appAthletes: number;
@@ -89,6 +92,8 @@ export type Plan = {
     people: number;
     conflicts: number;
     sameNameGroups: number;
+    heldForReview: number;
+    excludedTestCards: number;
   };
 };
 
@@ -150,7 +155,28 @@ class UnionFind {
   }
 }
 
-export function planPeopleImport(input: PlanInput): Plan {
+/** Order-insensitive name key: "Шамба Элла" and "Элла Шамба" compare equal. Used only for reporting and holding back. */
+export function nameKey(value: string | null | undefined): string {
+  return cleanName(value)
+    .toLocaleLowerCase()
+    .replace(/ё/g, 'е')
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .sort()
+    .join(' ');
+}
+
+/** QA cards created on production while testing releases; they are not people. */
+export const isTestCard = (name: string) => /^qa(\s|$)/i.test(cleanName(name));
+
+export function planPeopleImport(rawInput: PlanInput): Plan {
+  const excludedTestCards = rawInput.appAthletes
+    .filter((row) => isTestCard(row.name))
+    .map((row) => row.id);
+  const input = {
+    ...rawInput,
+    appAthletes: rawInput.appAthletes.filter((row) => !isTestCard(row.name)),
+  };
   const archive = new Map(input.archive.map((row) => [row.id, row]));
   const app = new Map(input.appAthletes.map((row) => [row.id, row]));
   const accounts = new Set(input.accounts.map((row) => row.id));
@@ -304,20 +330,42 @@ export function planPeopleImport(input: PlanInput): Plan {
   }
   people.sort((a, b) => a.primaryKey.localeCompare(b.primaryKey));
 
-  const byName = new Map<string, string[]>();
+  const byName = new Map<string, Set<string>>();
+  const names = new Map<string, string>();
   for (const person of people) {
-    const key = person.displayName.toLocaleLowerCase().replace(/ё/g, 'е');
-    byName.set(key, [...(byName.get(key) ?? []), person.primaryKey]);
+    for (const name of [person.displayName, person.latinName, ...person.aliases]) {
+      const key = nameKey(name);
+      if (!key) continue;
+      byName.set(key, new Set([...(byName.get(key) ?? []), person.primaryKey]));
+      names.set(person.primaryKey, person.displayName);
+    }
   }
   const sameNameGroups = [...byName.entries()]
-    .filter(([, keys]) => keys.length > 1)
-    .map(([name, primaryKeys]) => ({ name, primaryKeys }))
+    .filter(([, keys]) => keys.size > 1)
+    .map(([name, keys]) => ({ name, primaryKeys: [...keys].sort() }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const held = new Map<string, Set<string>>();
+  for (const group of sameNameGroups)
+    for (const key of group.primaryKeys.filter((key) => key.startsWith('app-athlete:')))
+      held.set(
+        key,
+        new Set([...(held.get(key) ?? []), ...group.primaryKeys.filter((other) => other !== key)]),
+      );
+  const heldForReview = [...held.entries()]
+    .map(([primaryKey, others]) => ({
+      primaryKey,
+      displayName: names.get(primaryKey) ?? '',
+      sameNameAs: [...others].sort(),
+    }))
+    .sort((a, b) => a.primaryKey.localeCompare(b.primaryKey));
+  const created = people.filter((person) => !held.has(person.primaryKey));
 
   return {
-    people,
+    people: created,
     conflicts,
     sameNameGroups,
+    heldForReview,
+    excludedTestCards,
     counts: {
       archive: input.archive.length,
       appAthletes: input.appAthletes.length,
@@ -328,9 +376,11 @@ export function planPeopleImport(input: PlanInput): Plan {
       accountsWithoutPerson: input.accounts.length - claimed.size,
       claimsIgnored,
       passportAthletesForManualReview: input.passportAthletes.length,
-      people: people.length,
+      people: created.length,
       conflicts: conflicts.length,
       sameNameGroups: sameNameGroups.length,
+      heldForReview: heldForReview.length,
+      excludedTestCards: excludedTestCards.length,
     },
   };
 }

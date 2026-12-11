@@ -101,6 +101,8 @@ async function main() {
       counts: plan.counts,
       conflicts: plan.conflicts,
       sameNameGroups: plan.sameNameGroups,
+      heldForReview: plan.heldForReview,
+      excludedTestCards: plan.excludedTestCards,
       appOnlyPeople: plan.people
         .filter((person) => !person.primaryKey.startsWith('archive:'))
         .map((person) => ({
