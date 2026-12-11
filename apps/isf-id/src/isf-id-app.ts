@@ -3,7 +3,9 @@ import Fastify from 'fastify';
 import { z } from 'zod';
 import { Prisma } from '../generated/prisma/index.js';
 import type { IsfIdIssuer } from './issuer.js';
-import { registerIsfIdAuthentication } from './auth.js';
+import { currentAccount, registerIsfIdAuthentication } from './auth.js';
+import { prisma } from './db.js';
+import { registerPeople } from './people.js';
 import { registerBrowserLogin } from './browser-login.js';
 import { relyingPartiesFromEnv } from './relying-parties.js';
 
@@ -67,6 +69,10 @@ export function buildIsfIdApp(issuer: IsfIdIssuer, serviceToken: string) {
   const relyingParties = relyingPartiesFromEnv();
   registerBrowserLogin(app, relyingParties);
   registerIsfIdAuthentication(app, issuer, relyingParties);
+  registerPeople(app, prisma, {
+    serviceToken,
+    currentAccountId: async (req) => (await currentAccount(req))?.id ?? null,
+  });
   app.get('/.well-known/jwks.json', async (_req, reply) => {
     reply.header('cache-control', 'public, max-age=300, must-revalidate');
     return issuer.jwks();
