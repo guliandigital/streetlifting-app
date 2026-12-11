@@ -139,6 +139,12 @@ export const countryCode = (value?: string | null) => {
   return code.length === 3 ? code : (COUNTRY[code] ?? null);
 };
 
+/** Branch level the owner picked; "none" means no level. */
+const levelOf = (value?: string) => {
+  const level = cleanName(value).toLowerCase();
+  return level && level !== 'none' ? level : null;
+};
+
 const OFFICIAL_ROLES = new Set(['referee', 'secretary', 'organizer', 'coach', 'assistant']);
 
 export function siteRoles(profile: SiteProfile): SiteRole[] {
@@ -148,7 +154,7 @@ export function siteRoles(profile: SiteProfile): SiteRole[] {
     .sort()
     .map((role) => ({
       role,
-      level: OFFICIAL_ROLES.has(role) ? cleanName(profile.data.branch_level) || null : null,
+      level: OFFICIAL_ROLES.has(role) ? levelOf(profile.data.branch_level) : null,
       evidence:
         role === 'referee' || role === 'secretary'
           ? cleanName(profile.data.official_category) || null
