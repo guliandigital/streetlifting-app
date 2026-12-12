@@ -19,6 +19,7 @@ model IdentityAccount {
   updatedAt       DateTime @updatedAt @db.Timestamptz(6)
   sessions        IdentitySession[]
   authorizationCodes IdentityAuthorizationCode[]
+  person          PersonAccount?
 
   @@map("identity_account")
 }
@@ -65,4 +66,103 @@ model LoginChallenge {
   @@index([emailNormalized, createdAt])
   @@index([expiresAt])
   @@map("login_challenge")
+}
+
+/// A person of the ISF ecosystem. ISF ID is the source of truth; products keep caches.
+/// A person may exist without an account (most archive athletes never sign in).
+model Person {
+  id           String   @id @db.Uuid
+  /// Permanent public number, e.g. ISF-000123. Assigned from person_number_seq.
+  number       String   @unique
+  status       String   @default("active")
+  mergedIntoId String?  @db.Uuid
+  displayName  String
+  familyName   String?
+  givenName    String?
+  patronymic   String?
+  latinName    String?
+  aliases      Json     @default("[]")
+  sex          String?
+  /// Private: full date of birth, only for authorised services.
+  birthDate    String?
+  birthYear    Int?
+  country      String?
+  region       String?
+  city         String?
+  /// Provenance per field: { field: { system, externalId, at } }.
+  fieldSources Json     @default("{}")
+  revision     Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+  account      PersonAccount?
+  roles        PersonRole[]
+  sources      PersonSourceLink[]
+
+  @@index([displayName])
+  @@index([latinName])
+  @@index([country])
+  @@map("person")
+}
+
+model PersonAccount {
+  personId   String          @id @db.Uuid
+  accountId  String          @unique @db.Uuid
+  linkedBy   String
+  linkedAt   DateTime        @default(now()) @db.Timestamptz(6)
+  person     Person          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  account    IdentityAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("person_account")
+}
+
+/// athlete | coach | referee | secretary | organizer | assistant.
+/// Levels of referees and secretaries are `declared` until the ISF center verifies them.
+model PersonRole {
+  id         String    @id @db.Uuid
+  personId   String    @db.Uuid
+  role       String
+  level      String?
+  status     String    @default("declared")
+  validFrom  String?
+  validTo    String?
+  evidence   String?
+  source     String
+  verifiedBy String?
+  verifiedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
+  person     Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, role])
+  @@index([role, status])
+  @@map("person_role")
+}
+
+/// External key of the same person in another system: archive (ath-…), app-athlete (UUID),
+/// app-federation (ISF-XXXXXXXXXXXX), site-profile, passport-user, passport-athlete.
+model PersonSourceLink {
+  id         String    @id @db.Uuid
+  personId   String    @db.Uuid
+  system     String
+  externalId String
+  status     String    @default("verified")
+  evidence   String
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  person     Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([system, externalId])
+  @@index([personId])
+  @@map("person_source_link")
+}
+
+/// Ordered change feed for consumers that cache people (streetlifting.app, streetlifting.pro).
+model PersonChange {
+  seq       BigInt   @id @default(autoincrement())
+  personId  String   @db.Uuid
+  kind      String
+  actor     String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([personId])
+  @@map("person_change")
 }
