@@ -120,6 +120,21 @@ async function smoke(): Promise<void> {
   }
   assertString(standards.checksum, 'standards.checksum');
 
+  const standardsV61 = asRecord(
+    await requestJson('/isf/v1/standards?rulebook=ISF-v6.1', headers),
+    'standards v6.1',
+  );
+  if (standardsV61.rulebook !== 'ISF-v6.1') {
+    throw new SmokeError('standards v6.1 rulebook mismatch');
+  }
+  if (!Array.isArray(standardsV61.multirepLoads) || standardsV61.multirepLoads.length === 0) {
+    throw new SmokeError('standards v6.1 multirepLoads must be a non-empty array');
+  }
+  if (!Array.isArray(standardsV61.sportDivisions) || standardsV61.sportDivisions.length !== 3) {
+    throw new SmokeError('standards v6.1 sportDivisions must list three divisions');
+  }
+  assertString(standardsV61.checksum, 'standards v6.1 checksum');
+
   const tenantQuery = encodeURIComponent(tenant);
   assertListResponse(
     await requestJson(`/isf/v1/competitions?tenant=${tenantQuery}&limit=1`, headers),

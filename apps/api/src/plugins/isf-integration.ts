@@ -42,8 +42,14 @@ const ServiceClientCreate = z.object({
   rateLimitRpm: z.number().int().min(1).max(10_000).default(60),
 });
 
+/** Rulebook used when a client omits ?rulebook; override with ISF_DEFAULT_RULEBOOK. */
+function defaultStandardsRulebook(): string {
+  const configured = process.env.ISF_DEFAULT_RULEBOOK?.trim();
+  return configured && configured.length > 0 ? configured : 'ISF-v5.1';
+}
+
 const StandardsQuery = z.object({
-  rulebook: z.string().min(1).max(64).default('ISF-v5.1'),
+  rulebook: z.string().min(1).max(64).optional(),
 });
 
 const ProtocolKeyCreate = z
@@ -1246,7 +1252,9 @@ export const isfIntegrationPlugin: FeaturePlugin = {
             },
           });
         }
-        const normalizedRulebook = parsed.data.rulebook.toLowerCase().replace(/\s+/g, '-');
+        const normalizedRulebook = (parsed.data.rulebook ?? defaultStandardsRulebook())
+          .toLowerCase()
+          .replace(/\s+/g, '-');
         const isV61 = normalizedRulebook === 'isf-v6.1';
         if (normalizedRulebook !== 'isf-v5.1' && !isV61) {
           return reply.code(404).send({

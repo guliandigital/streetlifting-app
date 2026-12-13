@@ -292,6 +292,24 @@ describe('ISF integration routes', () => {
     await app.close();
   });
 
+  it('honours the ISF_DEFAULT_RULEBOOK default override', async () => {
+    process.env.ISF_DEFAULT_RULEBOOK = 'ISF-v6.1';
+    try {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: 'GET',
+        url: '/isf/v1/standards',
+        headers: { authorization: `Bearer ${readToken}` },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().rulebook).toBe('ISF-v6.1');
+      expect(response.json().sportDivisions).toHaveLength(3);
+      await app.close();
+    } finally {
+      delete process.env.ISF_DEFAULT_RULEBOOK;
+    }
+  });
+
   it('rejects an unknown rulebook version', async () => {
     const app = await buildApp();
     const response = await app.inject({
