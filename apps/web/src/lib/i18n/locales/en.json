@@ -488,7 +488,16 @@
     "good": "Good lift",
     "no": "No lift",
     "decisionSaved": "Decision saved",
-    "waitForCall": "Wait for the operator to call the attempt, or the result has already been finalized."
+    "waitForCall": "Wait for the operator to call the attempt, or the result has already been finalized.",
+    "reasonLabel": "No-lift reason",
+    "reasonPlaceholder": "Select a reason",
+    "reasonRequired": "A no lift under v6.1 requires a reason",
+    "reasons": {
+      "dipShoulderDepth": "Dip depth (shoulder/belt)",
+      "squatDepth": "Squat depth",
+      "squatKneeLockout": "Squat knee lock-out",
+      "other": "Other reason"
+    }
   },
   "protocolPrint": {
     "approved": "Approved by the federation administrator.",
