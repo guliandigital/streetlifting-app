@@ -130,8 +130,8 @@ async function smoke(): Promise<void> {
   if (!Array.isArray(standardsV61.multirepLoads) || standardsV61.multirepLoads.length === 0) {
     throw new SmokeError('standards v6.1 multirepLoads must be a non-empty array');
   }
-  if (!Array.isArray(standardsV61.sportDivisions) || standardsV61.sportDivisions.length !== 3) {
-    throw new SmokeError('standards v6.1 sportDivisions must list three divisions');
+  if (!Array.isArray(standardsV61.sportDivisions) || standardsV61.sportDivisions.length !== 2) {
+    throw new SmokeError('standards v6.1 sportDivisions must list Tested and Untested');
   }
   assertString(standardsV61.checksum, 'standards v6.1 checksum');
 

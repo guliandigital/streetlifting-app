@@ -67,19 +67,17 @@ describe('ISF v6.1 Multirep load sets (§2.2)', () => {
 });
 
 describe('ISF v6.1 sport divisions (§3.5, §10.2)', () => {
-  it('has Tested, Untested and Adaptive', () => {
+  it('has Tested and Untested (the Adaptive division is removed)', () => {
     expect(ISF_V61_SPORT_DIVISIONS.map((division) => division.code)).toEqual([
       'tested',
       'untested',
-      'adaptive',
     ]);
   });
 
-  it('keeps ISF records for Tested and Untested, not for Adaptive', () => {
+  it('keeps separate ISF records for Tested and Untested', () => {
     const byCode = new Map(ISF_V61_SPORT_DIVISIONS.map((division) => [division.code, division]));
     expect(byCode.get('tested')?.isfRecords).toBe(true);
     expect(byCode.get('untested')?.isfRecords).toBe(true);
-    expect(byCode.get('adaptive')?.isfRecords).toBe(false);
     expect(byCode.get('tested')?.dopingControl).toBe(true);
     expect(byCode.get('untested')?.dopingControl).toBe(false);
   });

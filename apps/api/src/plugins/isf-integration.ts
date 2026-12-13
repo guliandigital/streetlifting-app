@@ -1293,7 +1293,7 @@ export const isfIntegrationPlugin: FeaturePlugin = {
               ...sharedStandards,
               // v6.1 §2.2: load sets are nominations named by kettlebell weight.
               multirepLoads: presets.ISF_V61_MULTIREP_PRESETS,
-              // v6.1 §3.5: divisions are Tested, Untested and Adaptive.
+              // v6.1 §3.5: divisions are Tested and Untested (the Adaptive division is removed).
               sportDivisions: presets.ISF_V61_SPORT_DIVISIONS,
             }
           : {

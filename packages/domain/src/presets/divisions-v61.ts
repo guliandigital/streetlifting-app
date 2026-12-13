@@ -1,27 +1,31 @@
 /**
  * ISF Technical Rules v6.1 §3.5 — sport divisions.
  *
- * A division is the athlete's doping-control status; it does not pick a
- * Multirep load set (the load set is a separate nomination named by kettlebell
- * weight, see multirep-loads-v61.ts):
+ * Based on the published v6.1 editions (§3.5, §10.2 and the official v6.1
+ * change list): only two sport divisions exist.
  *
- *   Tested   — with doping control (WADA Code, anti-doping declaration, samples);
- *              results count in the ISF Tested ranking;
- *   Untested — without doping control (no samples, no anti-doping declaration);
- *              results count in the separate ISF Untested ranking;
- *   Adaptive — athletes with confirmed health impairments; participation
- *              requires approval by the organizers and the ISF; results are
- *              recorded separately and no ISF records are kept. Whether the
- *              Adaptive division is held with doping control is stated in the
- *              Competition Regulations (then the Tested-division rules apply).
+ *   Tested   — with doping control (WADA Code, anti-doping declaration,
+ *              samples); results count in the ISF Tested ranking and records;
+ *   Untested — without doping control (no samples, no declaration); results
+ *              count in the separate ISF Untested ranking and records.
+ *
+ * The separate Adaptive division is removed: athletes with disabilities compete
+ * in the Tested or Untested division under the same rules and their results
+ * count toward rankings and records; a leg prosthesis or brace counts as part
+ * of the body at the weigh-in and on the platform, and the arm strap on a hand
+ * missing at least half of the fingers is allowed in any division.
  *
  * An athlete may be entered in both Tested and Untested only where the
- * Competition Regulations allow it (§3.5). ISF records are not divided by the
- * Tested/Untested division (§10.2): records are kept by discipline, sex,
- * bodyweight and age category, and the Adaptive division has no ISF records.
+ * Competition Regulations allow it (§3.5). ISF records are kept separately for
+ * the Tested and Untested divisions (§10.2): a result counts toward the records
+ * of the division in which the athlete competed, and for an athlete entered in
+ * both — toward both. All records set before version 6.0 are Untested-division
+ * records; a Tested-division record is registered only after a negative doping
+ * test of the athlete at that competition and, as the first record in the
+ * category, under §10.3 (at least the CMS standard).
  */
 
-export type SportDivisionCode = 'tested' | 'untested' | 'adaptive';
+export type SportDivisionCode = 'tested' | 'untested';
 
 export interface SportDivisionPreset {
   code: SportDivisionCode;
@@ -45,12 +49,5 @@ export const ISF_V61_SPORT_DIVISIONS: ReadonlyArray<SportDivisionPreset> = [
     labelRu: 'Untested (без допинг-контроля)',
     dopingControl: false,
     isfRecords: true,
-  },
-  {
-    code: 'adaptive',
-    labelEn: 'Adaptive',
-    labelRu: 'Адаптивный',
-    dopingControl: false,
-    isfRecords: false,
   },
 ];

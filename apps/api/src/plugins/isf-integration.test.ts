@@ -263,7 +263,6 @@ describe('ISF integration routes', () => {
     expect(body.sportDivisionsV61.map((division: { code: string }) => division.code)).toEqual([
       'tested',
       'untested',
-      'adaptive',
     ]);
     expect(body.checksum).toBeTruthy();
     await app.close();
@@ -285,7 +284,6 @@ describe('ISF integration routes', () => {
     expect(body.sportDivisions.map((division: { code: string }) => division.code)).toEqual([
       'tested',
       'untested',
-      'adaptive',
     ]);
     expect(body.multirepLoadsV61).toBeUndefined();
     expect(body.checksum).toBeTruthy();
@@ -303,7 +301,7 @@ describe('ISF integration routes', () => {
       });
       expect(response.statusCode).toBe(200);
       expect(response.json().rulebook).toBe('ISF-v6.1');
-      expect(response.json().sportDivisions).toHaveLength(3);
+      expect(response.json().sportDivisions).toHaveLength(2);
       await app.close();
     } finally {
       delete process.env.ISF_DEFAULT_RULEBOOK;
