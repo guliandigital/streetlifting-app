@@ -15,7 +15,8 @@ import {
   hasCompleteAttemptSet,
   JudgeDecisionSubmission,
   presets,
-  resolveJudgeMajority,
+  resolveAttemptDecisionForRulebook,
+  toJudgeCallV61,
 } from '@streetlifting/domain';
 import type { FastifyReply } from 'fastify';
 import type { FeaturePlugin } from '../lib/load-plugins.js';
@@ -2311,7 +2312,7 @@ export const competitionOpsPlugin: FeaturePlugin = {
         const nomination = await prisma.nomination.findUnique({
           where: { id: req.params.nominationId },
           include: {
-            competition: { select: { id: true, federationId: true, status: true } },
+            competition: { select: { id: true, federationId: true, status: true, rulebook: true } },
             discipline: {
               select: { attemptCount: true, components: { orderBy: { order: 'asc' } } },
             },
@@ -2518,7 +2519,7 @@ export const competitionOpsPlugin: FeaturePlugin = {
         const nomination = await prisma.nomination.findUnique({
           where: { id: req.params.nominationId },
           include: {
-            competition: { select: { id: true, federationId: true, status: true } },
+            competition: { select: { id: true, federationId: true, status: true, rulebook: true } },
             discipline: {
               select: { attemptCount: true, components: { orderBy: { order: 'asc' } } },
             },
@@ -2713,9 +2714,10 @@ export const competitionOpsPlugin: FeaturePlugin = {
                   include: { judgeAssignment: { select: { judgeId: true, role: true } } },
                   orderBy: { decidedAt: 'asc' },
                 });
-                const result = resolveJudgeMajority(
+                const result = resolveAttemptDecisionForRulebook(
+                  nomination.competition.rulebook,
+                  votes.map((vote) => toJudgeCallV61(vote.call, vote.reasonCode)),
                   assignments.length,
-                  votes.map((vote) => vote.call),
                 );
                 if (currentAttempt.result !== 'pending' && result !== currentAttempt.result) {
                   throw new JudgeDecisionConflictError(
