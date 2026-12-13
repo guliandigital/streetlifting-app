@@ -1267,6 +1267,10 @@ export const isfIntegrationPlugin: FeaturePlugin = {
           weightCategories: presets.ISF_V51_WEIGHT_CATEGORIES,
           veteranCoefficients: Object.fromEntries(presets.ISF_V51_MASTERS_MULTIPLIERS),
           multirepLoads: presets.ISF_V51_MULTIREP_PRESETS,
+          // ISF v6.1 §2.2/§3.5: additive reference data; the v5.1 block above is kept for
+          // existing consumers until the federation rule pack is switched over.
+          multirepLoadsV61: presets.ISF_V61_MULTIREP_PRESETS,
+          sportDivisionsV61: presets.ISF_V61_SPORT_DIVISIONS,
           bodyweightLimits: presets.ISF_V51_BW_LIMITS,
           formulaMetadata: {
             isf_points: {
