@@ -1247,30 +1247,26 @@ export const isfIntegrationPlugin: FeaturePlugin = {
           });
         }
         const normalizedRulebook = parsed.data.rulebook.toLowerCase().replace(/\s+/g, '-');
-        if (normalizedRulebook !== 'isf-v5.1') {
+        const isV61 = normalizedRulebook === 'isf-v6.1';
+        if (normalizedRulebook !== 'isf-v5.1' && !isV61) {
           return reply.code(404).send({
             error: {
               code: 'rulebook_not_supported',
-              message: 'Only ISF-v5.1 standards are available',
+              message: 'Only ISF-v5.1 and ISF-v6.1 standards are available',
               requestId: req.requestId,
             },
           });
         }
 
+        const rulebook = isV61 ? 'ISF-v6.1' : 'ISF-v5.1';
         const generatedAt = new Date().toISOString();
-        const standards = {
-          ...stamp('rulebook', 'ISF-v5.1', generatedAt, generatedAt),
-          generatedAt,
-          rulebook: 'ISF-v5.1',
+        // Categories, disciplines and the ISF Points metadata are unchanged in v6.1; the
+        // v5.1 presets are therefore reused for those blocks.
+        const sharedStandards = {
           disciplines: presets.ISF_V51_DISCIPLINES,
           ageCategories: presets.ISF_V51_AGE_CATEGORIES,
           weightCategories: presets.ISF_V51_WEIGHT_CATEGORIES,
           veteranCoefficients: Object.fromEntries(presets.ISF_V51_MASTERS_MULTIPLIERS),
-          multirepLoads: presets.ISF_V51_MULTIREP_PRESETS,
-          // ISF v6.1 §2.2/§3.5: additive reference data; the v5.1 block above is kept for
-          // existing consumers until the federation rule pack is switched over.
-          multirepLoadsV61: presets.ISF_V61_MULTIREP_PRESETS,
-          sportDivisionsV61: presets.ISF_V61_SPORT_DIVISIONS,
           bodyweightLimits: presets.ISF_V51_BW_LIMITS,
           formulaMetadata: {
             isf_points: {
@@ -1281,6 +1277,28 @@ export const isfIntegrationPlugin: FeaturePlugin = {
             },
           },
         };
+        const standards = isV61
+          ? {
+              ...stamp('rulebook', rulebook, generatedAt, generatedAt),
+              generatedAt,
+              rulebook,
+              ...sharedStandards,
+              // v6.1 §2.2: load sets are nominations named by kettlebell weight.
+              multirepLoads: presets.ISF_V61_MULTIREP_PRESETS,
+              // v6.1 §3.5: divisions are Tested, Untested and Adaptive.
+              sportDivisions: presets.ISF_V61_SPORT_DIVISIONS,
+            }
+          : {
+              ...stamp('rulebook', rulebook, generatedAt, generatedAt),
+              generatedAt,
+              rulebook,
+              ...sharedStandards,
+              multirepLoads: presets.ISF_V51_MULTIREP_PRESETS,
+              // ISF v6.1 §2.2/§3.5: additive reference data; the v5.1 block is kept for
+              // existing consumers until the federation rule pack is switched over.
+              multirepLoadsV61: presets.ISF_V61_MULTIREP_PRESETS,
+              sportDivisionsV61: presets.ISF_V61_SPORT_DIVISIONS,
+            };
         return {
           ...standards,
           checksum: stableExportSha256(standards),
