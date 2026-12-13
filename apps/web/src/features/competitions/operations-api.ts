@@ -108,7 +108,13 @@ export interface NominationDto {
   flightId: string | null;
   groupId: string | null;
   status:
-    'draft' | 'paid' | 'weighed_in' | 'on_platform' | 'finished' | 'disqualified' | 'withdrawn';
+    | 'draft'
+    | 'paid'
+    | 'weighed_in'
+    | 'on_platform'
+    | 'finished'
+    | 'disqualified'
+    | 'withdrawn';
   isEntryFeePaid: boolean;
   paymentStatus: 'unpaid' | 'partial' | 'paid' | 'waived' | 'refunded';
   paidAmountKopecks: string | number;
@@ -317,6 +323,8 @@ export interface PublicScoreboardResponse {
     code: string;
     nameRu: string;
     nameEn: string;
+    /** Rulebook version of the competition (e.g. "ISF-v5.1", "ISF-v6.1"). */
+    rulebook?: string;
     startDate: string;
     endDate: string;
     federation: {

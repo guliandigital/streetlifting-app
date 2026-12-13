@@ -245,4 +245,79 @@ describe('ISF integration routes', () => {
     expect(first.json().checksum).toBe(second.json().checksum);
     await app.close();
   });
+
+  it('serves the v5.1 standards block by default and keeps the v6.1 block additive', async () => {
+    const app = await buildApp();
+    const response = await app.inject({
+      method: 'GET',
+      url: '/isf/v1/standards',
+      headers: { authorization: `Bearer ${readToken}` },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    expect(body.rulebook).toBe('ISF-v5.1');
+    expect(body.multirepLoads).toHaveLength(12);
+    expect(body.multirepLoads[0]).not.toHaveProperty('loadSet');
+    expect(body.multirepLoadsV61[0]).toHaveProperty('loadSet');
+    expect(body.sportDivisionsV61.map((division: { code: string }) => division.code)).toEqual([
+      'tested',
+      'untested',
+    ]);
+    expect(body.checksum).toBeTruthy();
+    await app.close();
+  });
+
+  it('serves the v6.1 standards block on request', async () => {
+    const app = await buildApp();
+    const response = await app.inject({
+      method: 'GET',
+      url: '/isf/v1/standards?rulebook=ISF-v6.1',
+      headers: { authorization: `Bearer ${readToken}` },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    expect(body.rulebook).toBe('ISF-v6.1');
+    expect(body.multirepLoads).toHaveLength(12);
+    expect(body.multirepLoads[0]).toHaveProperty('loadSet');
+    expect(body.sportDivisions.map((division: { code: string }) => division.code)).toEqual([
+      'tested',
+      'untested',
+    ]);
+    expect(body.multirepLoadsV61).toBeUndefined();
+    expect(body.checksum).toBeTruthy();
+    await app.close();
+  });
+
+  it('honours the ISF_DEFAULT_RULEBOOK default override', async () => {
+    process.env.ISF_DEFAULT_RULEBOOK = 'ISF-v6.1';
+    try {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: 'GET',
+        url: '/isf/v1/standards',
+        headers: { authorization: `Bearer ${readToken}` },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().rulebook).toBe('ISF-v6.1');
+      expect(response.json().sportDivisions).toHaveLength(2);
+      await app.close();
+    } finally {
+      delete process.env.ISF_DEFAULT_RULEBOOK;
+    }
+  });
+
+  it('rejects an unknown rulebook version', async () => {
+    const app = await buildApp();
+    const response = await app.inject({
+      method: 'GET',
+      url: '/isf/v1/standards?rulebook=ISF-v5.2',
+      headers: { authorization: `Bearer ${readToken}` },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('rulebook_not_supported');
+    await app.close();
+  });
 });

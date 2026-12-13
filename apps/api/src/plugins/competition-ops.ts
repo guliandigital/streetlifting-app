@@ -14,8 +14,11 @@ import {
   calculateNominationScore,
   hasCompleteAttemptSet,
   JudgeDecisionSubmission,
+  isV61Rulebook,
+  normalizeJudgeReasonCodeV61,
   presets,
-  resolveJudgeMajority,
+  resolveAttemptDecisionForRulebook,
+  toJudgeCallV61,
 } from '@streetlifting/domain';
 import type { FastifyReply } from 'fastify';
 import type { FeaturePlugin } from '../lib/load-plugins.js';
@@ -874,6 +877,7 @@ async function getOpsPayload(competitionId: string) {
         startDate: true,
         endDate: true,
         entryFeeKopecks: true,
+        rulebook: true,
         federation: {
           select: {
             id: true,
@@ -1137,6 +1141,7 @@ function liveOpsPayload(payload: OpsPayload) {
       code: payload.competition.code,
       nameRu: payload.competition.nameRu,
       nameEn: payload.competition.nameEn,
+      rulebook: payload.competition.rulebook,
       startDate: payload.competition.startDate,
       endDate: payload.competition.endDate,
       federation: {
@@ -2311,7 +2316,7 @@ export const competitionOpsPlugin: FeaturePlugin = {
         const nomination = await prisma.nomination.findUnique({
           where: { id: req.params.nominationId },
           include: {
-            competition: { select: { id: true, federationId: true, status: true } },
+            competition: { select: { id: true, federationId: true, status: true, rulebook: true } },
             discipline: {
               select: { attemptCount: true, components: { orderBy: { order: 'asc' } } },
             },
@@ -2518,7 +2523,7 @@ export const competitionOpsPlugin: FeaturePlugin = {
         const nomination = await prisma.nomination.findUnique({
           where: { id: req.params.nominationId },
           include: {
-            competition: { select: { id: true, federationId: true, status: true } },
+            competition: { select: { id: true, federationId: true, status: true, rulebook: true } },
             discipline: {
               select: { attemptCount: true, components: { orderBy: { order: 'asc' } } },
             },
@@ -2581,6 +2586,20 @@ export const competitionOpsPlugin: FeaturePlugin = {
             },
           });
         }
+        const v61Rulebook = isV61Rulebook(nomination.competition.rulebook);
+        if (v61Rulebook && parsed.data.call === 'red' && !parsed.data.reasonCode) {
+          return reply.code(400).send({
+            error: {
+              code: 'reason_required',
+              message: 'A red light in a v6.1 competition must state a reason code',
+              requestId: req.requestId,
+            },
+          });
+        }
+        const reasonCode =
+          v61Rulebook && parsed.data.call === 'red'
+            ? normalizeJudgeReasonCodeV61(parsed.data.reasonCode)
+            : (parsed.data.reasonCode ?? null);
         const componentId =
           parsed.data.componentId ?? nomination.discipline.components[0]?.id ?? null;
         const attemptLimit =
@@ -2673,7 +2692,7 @@ export const competitionOpsPlugin: FeaturePlugin = {
                 });
                 if (
                   previousVote?.call === parsed.data.call &&
-                  previousVote.reasonCode === (parsed.data.reasonCode ?? null)
+                  previousVote.reasonCode === reasonCode
                 ) {
                   return currentAttempt;
                 }
@@ -2696,11 +2715,11 @@ export const competitionOpsPlugin: FeaturePlugin = {
                     attemptId: currentAttempt.id,
                     judgeAssignmentId: ownAssignment.id,
                     call: parsed.data.call,
-                    reasonCode: parsed.data.reasonCode ?? null,
+                    reasonCode,
                   },
                   update: {
                     call: parsed.data.call,
-                    reasonCode: parsed.data.reasonCode ?? null,
+                    reasonCode,
                     decidedAt: new Date(),
                   },
                 });
@@ -2713,9 +2732,10 @@ export const competitionOpsPlugin: FeaturePlugin = {
                   include: { judgeAssignment: { select: { judgeId: true, role: true } } },
                   orderBy: { decidedAt: 'asc' },
                 });
-                const result = resolveJudgeMajority(
+                const result = resolveAttemptDecisionForRulebook(
+                  nomination.competition.rulebook,
+                  votes.map((vote) => toJudgeCallV61(vote.call, vote.reasonCode)),
                   assignments.length,
-                  votes.map((vote) => vote.call),
                 );
                 if (currentAttempt.result !== 'pending' && result !== currentAttempt.result) {
                   throw new JudgeDecisionConflictError(

@@ -40,9 +40,14 @@ export default function CompetitionJudgeFeature() {
   const { id } = useParams({ from: '/competitions/$id/judge' });
   const { data, isLoading, error } = useCompetitionLiveOps(id);
   const submitJudgeDecision = useSubmitJudgeDecision(id);
+  const isV61 = (() => {
+    const rulebook = data?.competition.rulebook;
+    return Boolean(rulebook && /6[._-]?1/.test(rulebook.toLowerCase()));
+  })();
   const [selectedNominationId, setSelectedNominationId] = useState('');
   const [componentId, setComponentId] = useState<string | null>(null);
   const [attemptNumber, setAttemptNumber] = useState('1');
+  const [reasonCode, setReasonCode] = useState('');
 
   const nominations = useMemo(() => judgeQueue(data?.nominations ?? []), [data?.nominations]);
   const selected =
@@ -88,14 +93,21 @@ export default function CompetitionJudgeFeature() {
       return;
     }
 
+    if (isV61 && call === 'red' && !reasonCode) {
+      toast.error(t('competitionJudge.reasonRequired'));
+      return;
+    }
+
     await submitJudgeDecision.mutateAsync({
       nominationId: selected.id,
       attemptNumber: parsedAttempt,
       data: {
         componentId: selectedComponent.id,
         call,
+        ...(call === 'red' && reasonCode ? { reasonCode } : {}),
       },
     });
+    setReasonCode('');
     toast.success(t('competitionJudge.decisionSaved'));
   }
 
@@ -195,6 +207,30 @@ export default function CompetitionJudgeFeature() {
                     ))}
                   </select>
                 </div>
+                {isV61 ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="judgeReason">{t('competitionJudge.reasonLabel')}</Label>
+                    <select
+                      id="judgeReason"
+                      data-testid="judge-reason"
+                      value={reasonCode}
+                      onChange={(e) => setReasonCode(e.target.value)}
+                      className={controlClass}
+                    >
+                      <option value="">{t('competitionJudge.reasonPlaceholder')}</option>
+                      <option value="dip_shoulder_depth">
+                        {t('competitionJudge.reasons.dipShoulderDepth')}
+                      </option>
+                      <option value="squat_depth">
+                        {t('competitionJudge.reasons.squatDepth')}
+                      </option>
+                      <option value="squat_knee_lockout">
+                        {t('competitionJudge.reasons.squatKneeLockout')}
+                      </option>
+                      <option value="other">{t('competitionJudge.reasons.other')}</option>
+                    </select>
+                  </div>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

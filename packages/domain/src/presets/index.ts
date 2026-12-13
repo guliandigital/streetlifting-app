@@ -15,10 +15,7 @@ export {
   type AgeCategoryPreset,
 } from './age-categories.js';
 
-export {
-  ISF_V51_WEIGHT_CATEGORIES,
-  type WeightCategoryPreset,
-} from './weight-categories.js';
+export { ISF_V51_WEIGHT_CATEGORIES, type WeightCategoryPreset } from './weight-categories.js';
 
 export {
   ISF_V51_DISCIPLINES,
@@ -28,16 +25,9 @@ export {
   type DisciplinePreset,
 } from './disciplines.js';
 
-export {
-  ISF_V51_DEFAULT_PLATES,
-  ISF_V51_PLATE_INCREMENT_KG,
-} from './plates.js';
+export { ISF_V51_DEFAULT_PLATES, ISF_V51_PLATE_INCREMENT_KG } from './plates.js';
 
-export {
-  ISF_V51_BW_LIMITS,
-  additionalPoints,
-  type BodyweightLimits,
-} from './bodyweight-limits.js';
+export { ISF_V51_BW_LIMITS, additionalPoints, type BodyweightLimits } from './bodyweight-limits.js';
 
 export {
   ISF_V51_MULTIREP_PRESETS,
@@ -45,3 +35,16 @@ export {
   type MultirepExercise,
   type MultirepPreset,
 } from './multirep-loads.js';
+
+export {
+  ISF_V61_MULTIREP_PRESETS,
+  type MultirepLoadExercise,
+  type MultirepLoadPreset,
+  type MultirepLoadSet,
+} from './multirep-loads-v61.js';
+
+export {
+  ISF_V61_SPORT_DIVISIONS,
+  type SportDivisionCode,
+  type SportDivisionPreset,
+} from './divisions-v61.js';
