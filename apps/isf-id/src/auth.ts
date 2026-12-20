@@ -43,6 +43,11 @@ const AuthorizeQuery = z
     code_challenge_method: z.literal('S256'),
     /** Interface language of the browser sign-in page; never forwarded to the relying party. */
     lang: z.string().trim().max(8).optional(),
+    /**
+     * `login`: the relying party asks for a fresh sign-in (after its own sign-out or to switch
+     * account). The current ISF ID session is ended so the browser page cannot reuse it.
+     */
+    prompt: z.enum(['login']).optional(),
   })
   .strict();
 const TokenBody = z
@@ -133,6 +138,17 @@ async function currentSession(req: FastifyRequest) {
 
 export async function currentAccount(req: FastifyRequest) {
   return (await currentSession(req))?.account ?? null;
+}
+
+/** Revokes the browser's ISF ID session (if any) and clears its cookie. */
+async function endSession(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const session = await currentSession(req);
+  if (session)
+    await prisma.identitySession.update({
+      where: { id: session.id },
+      data: { revokedAt: new Date() },
+    });
+  clearSessionCookie(reply);
 }
 
 function setSessionCookie(reply: FastifyReply, token: string): void {
@@ -389,13 +405,7 @@ export function registerIsfIdAuthentication(
   });
 
   app.post('/auth/session/logout', async (req, reply) => {
-    const session = await currentSession(req);
-    if (session)
-      await prisma.identitySession.update({
-        where: { id: session.id },
-        data: { revokedAt: new Date() },
-      });
-    clearSessionCookie(reply);
+    await endSession(req, reply);
     return reply.code(204).send();
   });
 
@@ -421,6 +431,11 @@ export function registerIsfIdAuthentication(
     const party = oauthParty(relyingParties, request);
     if (!party)
       return reply.code(400).type('text/plain; charset=utf-8').send('Unknown ISF ID OAuth client.');
+
+    if (request.prompt === 'login') {
+      await endSession(req, reply);
+      return sendBrowserLoginPage(reply, party, oauthAuthorizePath(request), req);
+    }
 
     const account = await currentAccount(req);
     if (!account) {

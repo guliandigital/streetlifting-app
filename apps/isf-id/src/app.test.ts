@@ -119,6 +119,23 @@ describe('ISF ID internal launch endpoint', () => {
       expect(localized.body).toContain('<html lang="ru">');
       expect(localized.body).toContain('Вход в Passport');
 
+      const fresh = await app.inject({
+        method: 'GET',
+        url: `/oauth/authorize?${query}&prompt=login`,
+      });
+      expect(fresh.statusCode).toBe(200);
+      expect(String(fresh.headers['set-cookie'])).toContain('__Host-isf_id_session=; Max-Age=0');
+      expect(fresh.body).toContain('authorizationUrl');
+      const resumeUrl = /"authorizationUrl":"([^"]*)"/.exec(fresh.body)?.[1] ?? '';
+      expect(resumeUrl).toContain('/oauth/authorize?');
+      expect(resumeUrl).not.toContain('prompt');
+
+      const badPrompt = await app.inject({
+        method: 'GET',
+        url: `/oauth/authorize?${query}&prompt=none`,
+      });
+      expect(badPrompt.statusCode).toBe(400);
+
       const rejected = await app.inject({
         method: 'GET',
         url: `/oauth/authorize?${query.replace('streetlifting.pro', 'evil.example')}`,
